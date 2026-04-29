@@ -1,0 +1,19 @@
+{
+  "name": "@semantic-harness/pi-extension",
+  "version": "0.1.0",
+  "description": "pi-mono coding-agent extension that plugs in semantic-harness as an LLM cache.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0"
+  }
+}

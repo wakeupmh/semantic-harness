@@ -1,0 +1,17 @@
+seed_query,seed_response,probe_query,expected_hit
+how can I get a refund,"To request a refund, open the order in your account, click 'Request refund', and submit the form within 30 days of purchase.",how do I get my money back,true
+how can I get a refund,"To request a refund, open the order in your account, click 'Request refund', and submit the form within 30 days of purchase.",can I have my money returned,true
+how can I get a refund,"To request a refund, open the order in your account, click 'Request refund', and submit the form within 30 days of purchase.",how do I refund an order,true
+how can I get a refund,"To request a refund, open the order in your account, click 'Request refund', and submit the form within 30 days of purchase.",where can I rent a bike,false
+how do I reset my password,"Click 'Forgot password' on the sign-in page, enter your email, and follow the link we send you.",I forgot my password how do I reset it,true
+how do I reset my password,"Click 'Forgot password' on the sign-in page, enter your email, and follow the link we send you.",how can I change my password,true
+how do I reset my password,"Click 'Forgot password' on the sign-in page, enter your email, and follow the link we send you.",what time does the store close,false
+what is your return policy,"Returns are accepted within 30 days of delivery for unused items in original packaging.",how long do I have to return something,true
+what is your return policy,"Returns are accepted within 30 days of delivery for unused items in original packaging.",can I return an item after a month,true
+what is your return policy,"Returns are accepted within 30 days of delivery for unused items in original packaging.",do you ship internationally,false
+how do I track my order,"Open your order in the account page and click 'Track' to see the latest delivery status.",where is my package,true
+how do I track my order,"Open your order in the account page and click 'Track' to see the latest delivery status.",how can I see the status of my shipment,true
+how do I track my order,"Open your order in the account page and click 'Track' to see the latest delivery status.",how do I cancel my subscription,false
+how do I contact support,"Email support@example.com or use the chat widget in the bottom right of any page.",how can I reach customer service,true
+how do I contact support,"Email support@example.com or use the chat widget in the bottom right of any page.",I need help from a human,true
+how do I contact support,"Email support@example.com or use the chat widget in the bottom right of any page.",what is the capital of France,false
