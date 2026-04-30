@@ -19,6 +19,13 @@ near-neighbours by cosine distance.
   recall, F1), runner. The "harness" part of the name.
 - **`semantic_harness.server`** — FastAPI exposing `/lookup`, `/store`,
   `/clear`, `/health`.
+- **`semantic_harness.proxy`** — transparent LLM API proxy (Anthropic Messages
+  and OpenAI Chat Completions) that sits between your coding agent and the
+  provider. Caches hits, forwards misses. Just set `ANTHROPIC_BASE_URL` or
+  `OPENAI_BASE_URL` to point at it.
+- **`semantic_harness.agent_cache`** — multi-tier cache engine with intent
+  classification: semantic matching for documentation lookups, exact context
+  matching for code edits, and tool-call-aware keys for tool plans.
 - **`extensions/pi-semantic-cache/`** — TypeScript pi-mono extension that
   observes provider events and exposes a `wrapModel(callModel, ...)`
   middleware that calls this cache.
@@ -95,7 +102,71 @@ The server reads:
 | `SH_FUZZY`        | `0`                                  | `1` to enable fuzzy pre-match  |
 | `SH_RERANKER`     | `0`                                  | `1` to enable cross-encoder    |
 
-## pi-mono integration
+### Proxy-specific env vars
+
+| Var                       | Default                              | Notes                                    |
+| ------------------------- | ------------------------------------ | ---------------------------------------- |
+| `SH_PROXY_PROVIDER_URL`   | `https://api.anthropic.com`          | Real provider URL for Anthropic proxy    |
+| `SH_PROXY_OPENAI_URL`     | `https://api.openai.com`             | Real provider URL for OpenAI proxy       |
+| `SH_PROXY_API_KEY`        | `$ANTHROPIC_API_KEY`                 | API key for upstream Anthropic calls     |
+| `SH_PROXY_OPENAI_API_KEY` | `$OPENAI_API_KEY`                    | API key for upstream OpenAI calls        |
+| `SH_PROXY_TIMEOUT`        | `120`                                | Upstream request timeout (seconds)       |
+| `SH_CLASSIFIER_API_KEY`   | `$ANTHROPIC_API_KEY`                 | LLM classifier API key                   |
+| `SH_CLASSIFIER_MODEL`     | `claude-3-5-haiku-20241022`          | Model for ambiguous intent classification |
+
+## Agent proxy
+
+The proxy runs as a drop-in replacement for the Anthropic or OpenAI API.
+Agents talk the native provider protocol — zero code changes needed.
+
+```bash
+# Start the proxy
+harness proxy --port 8765
+
+# Point any agent at it via env vars
+export ANTHROPIC_BASE_URL="http://localhost:8765"
+export ANTHROPIC_API_KEY="sk-ant-..."    # your real key
+
+# Claude Code, pi.dev, continue.dev, or any agent using the Anthropic SDK:
+#  - All requests pass through the proxy
+#  - Cache hits return instantly (streaming included)
+#  - Cache misses forward to the real provider transparently
+```
+
+OpenAI works the same way:
+
+```bash
+export OPENAI_BASE_URL="http://localhost:8765"
+export OPENAI_API_KEY="sk-..."
+```
+
+### How it caches
+
+The proxy classifies each request into one of four intents, using different
+cache strategies per intent:
+
+| Intent        | Example                                   | Caching strategy                |
+| ------------- | ----------------------------------------- | ------------------------------- |
+| `doc_lookup`  | *"what is TypeScript strict mode?"*       | Semantic match on user query    |
+| `code_edit`   | *"refactor the auth module"*              | Exact hash of (system, files, git HEAD, user text) |
+| `tool_plan`   | *"run the linter on all files"*           | Exact hash of (tool name, args) |
+| `generic`     | *"hi"*, or anything uncertain             | Exact hash of full payload      |
+
+**`doc_lookup`** queries achieve the highest hit rate — two developers asking
+*"how do I use useEffect?"* with different code open will share the same cache
+entry. **`code_edit`** and **`tool_plan`** queries use conservative exact
+matching to avoid serving stale or wrong-context answers. The proxy never
+returns a cached answer when uncertain — it falls through to the real provider.
+
+### Intent classification
+
+The classifier uses fast keyword/regex patterns by default. For ambiguous
+queries, set these env vars to enable LLM-based classification:
+
+```bash
+export SH_CLASSIFIER_API_KEY="sk-ant-..."
+export SH_CLASSIFIER_MODEL="claude-3-5-haiku-20241022"
+```
 
 ```bash
 cd extensions/pi-semantic-cache

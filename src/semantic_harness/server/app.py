@@ -84,6 +84,32 @@ def create_cache_from_env() -> SemanticCache:
     return SemanticCache(embedder=embedder, store=store, config=config, reranker=reranker)
 
 
+def build_proxy_app(cache: SemanticCache | None = None) -> FastAPI:
+    from ..agent_cache.engine import AgentCacheEngine
+    from ..proxy.api import create_proxy_router
+
+    app = FastAPI(title="semantic-harness-proxy", version="0.1.0")
+    state_cache: SemanticCache | None = cache
+
+    def get_cache() -> SemanticCache:
+        nonlocal state_cache
+        if state_cache is None:
+            state_cache = create_cache_from_env()
+        return state_cache
+
+    def get_engine() -> AgentCacheEngine:
+        return AgentCacheEngine(semantic_cache=get_cache())
+
+    proxy_router = create_proxy_router(get_engine())
+    app.include_router(proxy_router)
+
+    @app.get("/health")
+    def health() -> dict:
+        return {"status": "ok", "mode": "proxy"}
+
+    return app
+
+
 def build_app(cache: SemanticCache | None = None) -> FastAPI:
     app = FastAPI(title="semantic-harness", version="0.1.0")
     state_cache: SemanticCache | None = cache

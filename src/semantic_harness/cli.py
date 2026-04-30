@@ -22,6 +22,28 @@ def serve(
 
 
 @app.command()
+def proxy(
+    host: str = typer.Option("0.0.0.0", help="Bind host"),
+    port: int = typer.Option(8765, help="Bind port"),
+    reload: bool = typer.Option(False, help="Auto-reload (dev)"),
+) -> None:
+    """Run the agent proxy — transparent LLM cache for coding agents.
+
+    Agents set ANTHROPIC_BASE_URL / OPENAI_BASE_URL to this endpoint.
+    The proxy caches responses and forwards cache misses to the real provider.
+    """
+    import uvicorn
+
+    uvicorn.run(
+        "semantic_harness.server.app:build_proxy_app",
+        factory=True,
+        host=host,
+        port=port,
+        reload=reload,
+    )
+
+
+@app.command()
 def eval(
     dataset: Path = typer.Argument(..., exists=True, readable=True, dir_okay=False),
     backend: str = typer.Option("memory", help="memory | redis"),
