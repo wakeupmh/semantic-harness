@@ -1,0 +1,80 @@
+# AgentCore Harness config for an agent that uses the semantic-harness cache
+# as its long-term memory. Deploy with `agentcore deploy`.
+#
+# The harness reasons with Claude on Bedrock; semantic recall is provided by
+# the SEMANTIC long-term memory strategy (Bedrock-managed embeddings, no
+# self-managed Redis or OpenSearch). Exact-match recall for code_edit /
+# tool_plan / generic intents is done by a DynamoDB-backed Lambda tool wired
+# in below.
+
+name: semantic-harness-agent
+
+model:
+  id: anthropic.claude-sonnet-4-7
+
+systemPrompt: |
+  You are a helpful coding and support assistant. Before answering, consult
+  long-term memory for prior answers to similar questions. If you find a
+  high-confidence match, return it verbatim. Otherwise, reason from scratch
+  and rely on the harness to persist your answer for future paraphrases.
+
+memory:
+  shortTerm:
+    enabled: true
+  longTerm:
+    strategies:
+      - type: SEMANTIC
+        name: qa_cache
+        namespaces:
+          - "cache/doc/{actorId}"
+        configuration:
+          embeddingModel: amazon.titan-embed-text-v2:0
+
+tools:
+  # Exact-match cache for code_edit / tool_plan / generic intents. Backed by
+  # the same Lambda the API Gateway routes /lookup and /store to; the harness
+  # invokes it as a tool.
+  - type: LAMBDA
+    name: exact_cache_lookup
+    description: >
+      Exact-match cache lookup for code edits, tool plans, and generic
+      requests. Pass a deterministic key (e.g. sha256 of system + files +
+      git HEAD + user text). Returns the cached response or null.
+    functionArn: ${EXACT_CACHE_LAMBDA_ARN}
+    inputSchema:
+      type: object
+      required: [intent, key]
+      properties:
+        intent:
+          type: string
+          enum: [code_edit, tool_plan, generic]
+        key:
+          type: string
+        namespace:
+          type: string
+
+  - type: LAMBDA
+    name: exact_cache_store
+    description: Exact-match cache write. Same key conventions as the lookup tool.
+    functionArn: ${EXACT_CACHE_LAMBDA_ARN}
+    inputSchema:
+      type: object
+      required: [intent, key, response]
+      properties:
+        intent:
+          type: string
+          enum: [code_edit, tool_plan, generic]
+        key:
+          type: string
+        response:
+          type: string
+        namespace:
+          type: string
+
+observability:
+  enabled: true
+  cloudWatchMetrics: true
+  xrayTracing: true
+
+limits:
+  maxSessionDuration: PT1H
