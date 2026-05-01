@@ -1,23 +1,27 @@
 /**
  * pi-semantic-cache
  *
- * A pi-mono coding-agent extension that plugs in the Python `semantic-harness`
- * cache server as an LLM response cache.
+ * A pi-mono coding-agent extension for the Python `semantic-harness` cache.
  *
- * It does two things:
+ * The recommended integration is the transparent proxy in this repo: run
+ * `harness proxy` and set `ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL`. That gives
+ * any SDK-using agent (pi-mono included) intent-aware, streaming-aware caching
+ * with zero code changes. See the package README for details.
  *
- *   1. Subscribes to `before_provider_request` and `after_provider_response`
- *      to record telemetry about how often a cache lookup *would* hit and how
- *      latency changes. This is observation-only — pi's documented event
- *      payloads do not expose a way to short-circuit a provider request from
- *      a handler.
+ * This extension is for the cases the proxy can't cover:
  *
- *   2. Exports `wrapModel(callModel, options)` — a small middleware you wrap
- *      your actual model-call function with. On a cache hit it returns the
- *      cached response instead of calling the LLM; on a miss it stores the
- *      LLM's response back into the cache. This is the practical
- *      integration point until/unless pi adds first-class request
- *      short-circuiting.
+ *   1. Subscribe to `before_provider_request` and `after_provider_response`
+ *      for cache-observation telemetry inside pi-mono.
+ *
+ *   2. `wrapModel(callModel, options)` — middleware to wrap a non-SDK model
+ *      call (e.g. a custom HTTP client to a private gateway) so its prompts
+ *      go through the semantic cache. On a hit it returns the cached
+ *      response; on a miss it stores the LLM's response. Cache failures fall
+ *      through to the real model.
+ *
+ *   3. `recommendProxyMode(pi)` — logs a one-line nudge pointing the user at
+ *      the proxy + base-URL setup, which is the simpler path for SDK-using
+ *      agents.
  */
 
 export interface SemanticCacheClientOptions {
@@ -183,6 +187,20 @@ export interface PiSemanticCacheConfig {
   namespace?: string;
   /** When true, log every observed before/after event */
   verbose?: boolean;
+}
+
+/**
+ * Log a one-line recommendation to switch to the proxy + base-URL approach,
+ * which is the simpler integration for any agent using the official
+ * Anthropic or OpenAI SDK (pi-mono included).
+ */
+export function recommendProxyMode(pi: PiExtensionAPI, proxyUrl = "http://localhost:8765"): void {
+  const msg =
+    `[semantic-cache] for SDK-based agents the recommended integration is the proxy: ` +
+    `run \`harness proxy\` then set ANTHROPIC_BASE_URL=${proxyUrl} (or OPENAI_BASE_URL). ` +
+    `This extension's wrapModel(...) is only needed for non-SDK call sites.`;
+  if (pi.log) pi.log("info", msg);
+  else console.log(msg);
 }
 
 export function activate(pi: PiExtensionAPI, config: PiSemanticCacheConfig = {}): {

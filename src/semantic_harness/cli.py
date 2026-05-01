@@ -103,5 +103,69 @@ def eval(
         typer.echo(f"wrote full report to {output}", err=True)
 
 
+@app.command("eval-agent")
+def eval_agent(
+    dataset: Path = typer.Argument(..., exists=True, readable=True, dir_okay=False),
+    backend: str = typer.Option("memory", help="memory | redis"),
+    embedder: str = typer.Option("real", help="real | hash (hash for offline tests)"),
+    threshold: float = typer.Option(0.5, help="Cosine distance threshold for doc_lookup"),
+    provider: str = typer.Option("anthropic", help="Provider tag (anthropic | openai)"),
+    output: Path | None = typer.Option(None, help="Write the full report JSON to this path"),
+) -> None:
+    """Run the per-intent agent-cache eval against the AgentCacheEngine.
+
+    The dataset is JSONL with one row per example. Each row has:
+      label, expected_intent, expected_hit, seed (request payload),
+      seed_response, probe (request payload).
+
+    The runner reports overall hit/precision/recall/F1, plus per-intent
+    breakdown and intent-classifier accuracy.
+    """
+    from .agent_cache.engine import AgentCacheEngine
+    from .cache.semantic_cache import CacheConfig, SemanticCache
+    from .eval import load_jsonl, run_agent_eval
+
+    if embedder == "hash":
+        from .cache.embedder import HashEmbedder
+
+        emb = HashEmbedder(dim=64)
+    else:
+        from .cache.embedder import Embedder
+
+        emb = Embedder(model_name=os.environ.get("SH_EMBED_MODEL", "redis/langcache-embed-v1"))
+
+    if backend == "redis":
+        from .cache.store import RedisVectorStore
+
+        store = RedisVectorStore(
+            dim=emb.dim,
+            url=os.environ.get("SH_REDIS_URL", "redis://localhost:6379"),
+            index_name=os.environ.get("SH_INDEX", "semantic_harness_agent_eval"),
+        )
+    else:
+        from .cache.store import InMemoryStore
+
+        store = InMemoryStore(dim=emb.dim)
+
+    cache = SemanticCache(
+        embedder=emb,
+        store=store,
+        config=CacheConfig(distance_threshold=threshold, ttl_seconds=None),
+    )
+    engine = AgentCacheEngine(semantic_cache=cache)
+    rows = load_jsonl(dataset)
+    report = run_agent_eval(engine, rows, provider=provider)
+
+    summary = {
+        "overall": report.overall.as_dict(),
+        "per_intent": {k: v.as_dict() for k, v in report.per_intent.items()},
+        "intent_classification_accuracy": round(report.intent_classification_accuracy, 4),
+    }
+    typer.echo(json.dumps(summary, indent=2))
+    if output is not None:
+        output.write_text(json.dumps(report.as_dict(), indent=2))
+        typer.echo(f"wrote full report to {output}", err=True)
+
+
 if __name__ == "__main__":
     app()

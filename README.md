@@ -61,6 +61,10 @@ curl -s -X POST localhost:8765/lookup \
 # 5. Run the eval harness on the bundled dataset
 harness eval data/sample_pairs.csv --threshold 0.3
 # add --reranker for cross-encoder reranking, --fuzzy for typo guard
+
+# 6. Run the per-intent agent-cache eval on the labelled mixed dataset
+harness eval-agent data/intent_eval.jsonl --threshold 0.4
+# reports overall + per-intent metrics + intent-classifier accuracy
 ```
 
 ## Library use
