@@ -31,6 +31,11 @@ dev = [
     "fakeredis>=2.21.0",
     "ruff>=0.4.0",
 ]
+aws = [
+    "boto3>=1.34.0",
+    "opensearch-py>=2.6.0",
+    "requests>=2.32.0",
+]
 
 [project.scripts]
 harness = "semantic_harness.cli:app"
